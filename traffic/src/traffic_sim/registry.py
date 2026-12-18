@@ -13,6 +13,7 @@ class PlannedRequest:
     location: str
     purpose: str
     expected_status: int
+    client: str = "partner"
     headers: dict[str, str] = field(default_factory=dict)
 
 

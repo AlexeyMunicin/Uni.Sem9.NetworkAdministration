@@ -18,6 +18,7 @@ class RequestEvent:
     expected_status: int
     actual_status: int | None
     duration_ms: float
+    client: str = "partner"
     phase: str = ""
     error: str | None = None
     timestamp: str = ""

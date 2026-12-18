@@ -36,6 +36,7 @@ class HttpTransport:
         headers = {
             "Host": planned.virtual_host,
             "X-Request-ID": request_id,
+            "X-Lab-Client": planned.client,
             **planned.headers,
         }
         url = f"{self._base_url}{planned.location}"
@@ -58,6 +59,7 @@ class HttpTransport:
             expected_status=planned.expected_status,
             actual_status=actual_status,
             duration_ms=duration_ms,
+            client=planned.client,
             phase=phase_name,
             error=error,
         )
