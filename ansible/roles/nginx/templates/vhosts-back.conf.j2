@@ -1,0 +1,25 @@
+server {
+    listen {{ nginx_instances.back.listen }};
+    server_name app.lab;
+
+    add_header X-Request-ID $lab_request_id always;
+    set $route "ui";
+
+    root {{ nginx_web_root }};
+    index index.html;
+
+    location = / {
+        try_files /index.html =404;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+
+server {
+    listen {{ nginx_instances.back.listen }} default_server;
+    server_name _;
+    set $route "unknown";
+    return 404;
+}

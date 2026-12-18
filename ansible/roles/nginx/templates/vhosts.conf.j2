@@ -1,6 +1,6 @@
 {% for vhost in nginx_vhosts %}
 server {
-    listen 80{% if loop.first %} default_server{% endif %};
+    listen {{ nginx_instances.front.listen }}{% if loop.first %} default_server{% endif %};
     server_name {{ vhost }};
 
     add_header X-Request-ID $lab_request_id always;
@@ -11,8 +11,9 @@ server {
     location = / {
         set $route "/";
         {% if vhost == 'app.lab' %}
-        root {{ nginx_web_root }};
-        try_files /index.html =404;
+        proxy_pass http://nginx_back;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-ID $lab_request_id;
         {% else %}
         default_type text/plain;
         return 200 "ok from {{ vhost }}\n";

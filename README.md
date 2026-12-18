@@ -166,8 +166,26 @@ make ssh HOST=a CMD='ps -eo user,group,comm | grep -E "nginx|exporter"'
 
 # Local metrics & stub_status endpoints
 make ssh HOST=a CMD='curl -fsS http://127.0.0.1:7443/stub_status'
+make ssh HOST=a CMD='curl -fsS http://127.0.0.1:7444/stub_status'
 make ssh HOST=a CMD='curl -fsS http://127.0.0.1:9113/metrics | grep "^nginx_up "'
 make ssh HOST=a CMD='curl -fsS http://127.0.0.1:4040/metrics | head -n 20'
+```
+
+NGINX runs as two independent systemd services. The front instance accepts
+client traffic on port 80; the back instance listens only on `127.0.0.1:8081`
+and serves the `app.lab` HTML page. The front forwards the original `Host` and
+`X-Request-ID`, so the back can select the right virtual host and log the same
+request identifier. `/health` is answered by the front itself.
+
+To see the separation, stop the back instance on `server-A` and check both
+routes from `client-B`. The health check remains `200`; `app.lab/` fails because
+its upstream is stopped. Start the back again to restore the page:
+
+```bash
+make ssh HOST=a CMD='sudo systemctl stop nginx-back'
+curl -i -H 'Host: app.lab' http://192.168.150.10/health
+curl -i -H 'Host: app.lab' http://192.168.150.10/
+make ssh HOST=a CMD='sudo systemctl start nginx-back'
 ```
 
 ---
@@ -178,8 +196,10 @@ Replace `192.168.150.10` with your `server-A` IP if using custom/manual VMs.
 
 | Service | Address / Port | Scope | Notes |
 |---|---|---|---|
-| **NGINX** (`app.lab`, `api.lab`) | `http://192.168.150.10:80` | Lab network / host | `app.lab/` serves the lab HTML page; routes also include `/health`, `/api`, `/login`, `/admin`, `/missing`, `/fault`, and `/slow` |
-| **NGINX `stub_status`** | `http://127.0.0.1:7443/stub_status` | `server-A` localhost only | Scraped by `nginx-prometheus-exporter` |
+| **NGINX front** (`app.lab`, `api.lab`) | `http://192.168.150.10:80` | Lab network / host | Routes client requests; answers `/health` locally and forwards `app.lab/` to the back instance |
+| **NGINX back** (`app.lab`) | `http://127.0.0.1:8081` | `server-A` localhost only | Serves the lab HTML page; managed independently with `systemctl stop/start nginx-back` |
+| **NGINX front `stub_status`** | `http://127.0.0.1:7443/stub_status` | `server-A` localhost only | Scraped by `nginx-prometheus-exporter` |
+| **NGINX back `stub_status`** | `http://127.0.0.1:7444/stub_status` | `server-A` localhost only | Reserved for the internal NGINX exporter |
 | **`nginx-prometheus-exporter`** | `http://127.0.0.1:9113/metrics` | `server-A` localhost only | Scraped by Prometheus (`job="nginx"`) |
 | **`prometheus-nginxlog-exporter`** | `http://127.0.0.1:4040/metrics` | `server-A` localhost only | Scraped by Prometheus (`job="nginx-log"`) |
 | **Prometheus UI** | `http://192.168.150.10:9090` | Open in browser | Check **Status -> Targets**: both `nginx` and `nginx-log` should be **`UP`** |
